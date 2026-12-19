@@ -69,7 +69,7 @@ BASE = """
 <title>{{ title or 'ЧЁРНЫЙ ДЕЛЬФИН' }}</title>
 <style>
 :root{--bg:#090a0c;--panel:#141619;--panel2:#1b1e22;--line:#30343a;--red:#a5232d;--red2:#d13b45;--txt:#eeeef0;--muted:#9a9da3}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#241316 0,transparent 35%),var(--bg);color:var(--txt);font:15px/1.5 Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background-color:var(--bg);background-image:linear-gradient(rgba(5,6,8,.78),rgba(5,6,8,.86)),url('/static/background.webp');background-position:center center;background-size:cover;background-attachment:fixed;background-repeat:no-repeat;color:var(--txt);font:15px/1.5 Arial,sans-serif}
 header{border-bottom:1px solid #3b2528;background:#0d0e10eF;padding:20px 5vw;display:flex;justify-content:space-between;align-items:center;gap:15px}
 .brand{font-weight:900;letter-spacing:3px;font-size:20px}.brand span{color:var(--red2)}.sub{font-size:10px;letter-spacing:3px;color:var(--muted)}
 nav a{color:#c8c8cb;text-decoration:none;margin-left:18px;font-size:13px}nav a:hover{color:white}
