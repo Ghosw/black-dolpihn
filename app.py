@@ -68,14 +68,15 @@ BASE = """
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ title or 'ЧЁРНЫЙ ДЕЛЬФИН' }}</title>
 <style>
-@import url("https://fonts.googleapis.com/css2?family=Creepster&family=Special+Elite&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800;900&family=Russo+One&display=swap");
 :root{--bg:#090a0c;--panel:#141619;--panel2:#1b1e22;--line:#30343a;--red:#a5232d;--red2:#d13b45;--txt:#eeeef0;--muted:#9a9da3}
-*{box-sizing:border-box}body{margin:0;background-color:var(--bg);background-image:linear-gradient(rgba(5,6,8,.78),rgba(5,6,8,.86)),url("/static/background.webp");background-position:center center;background-size:cover;background-attachment:fixed;background-repeat:no-repeat;color:var(--txt);font:15px/1.6 "Special Elite",Georgia,serif}
+*{box-sizing:border-box}body{margin:0;background-color:var(--bg);background-image:linear-gradient(rgba(5,6,8,.78),rgba(5,6,8,.86)),url("/static/background.webp");background-position:center center;background-size:cover;background-attachment:fixed;background-repeat:no-repeat;color:var(--txt);font:15px/1.6 "Nunito Sans",Arial,sans-serif}
 header{border-bottom:1px solid #3b2528;background:#0d0e10eF;padding:20px 5vw;display:flex;justify-content:space-between;align-items:center;gap:15px}
-.brand{font-family:"Creepster",Georgia,serif;font-weight:400;letter-spacing:2px;font-size:27px}.brand span{color:var(--red2)}.sub{font-size:10px;letter-spacing:3px;color:var(--muted)}
+.btn,.pill,button{font-family:"Russo One",Impact,sans-serif;letter-spacing:.3px}
+.brand{font-family:"Russo One",Impact,sans-serif;font-weight:400;letter-spacing:1px;font-size:27px;color:#ffe52b;-webkit-text-stroke:1px #17120a;text-shadow:2px 3px 0 #b51e18,4px 5px 0 #080808}.brand span{color:var(--red2)}.sub{font-size:10px;letter-spacing:3px;color:var(--muted)}
 nav a{color:#c8c8cb;text-decoration:none;margin-left:18px;font-size:13px}nav a:hover{color:white}
 main{width:min(960px,92vw);margin:42px auto}.eyebrow{color:var(--red2);letter-spacing:3px;font-size:11px;font-weight:bold}
-h1,h2{font-family:"Creepster",Georgia,serif;font-weight:400;letter-spacing:1.5px}h1{font-size:clamp(31px,5vw,48px);line-height:1.12;margin:8px 0 12px}h2{font-size:25px;margin:0 0 15px}
+h1,h2{font-family:"Russo One",Impact,sans-serif;font-weight:400;letter-spacing:.5px;color:#ffe52b;-webkit-text-stroke:.7px #17120a;text-shadow:2px 3px 0 #a51d18,4px 5px 0 #080808}h1{font-size:clamp(31px,5vw,48px);line-height:1.12;margin:8px 0 12px}h2{font-size:25px;margin:0 0 15px}
 .muted{color:var(--muted)}.panel{background:linear-gradient(145deg,#191c20,#111315);border:1px solid var(--line);border-radius:9px;padding:25px;margin:18px 0;box-shadow:0 14px 35px #0005}
 input,textarea{width:100%;background:#0c0e10;border:1px solid #3b4047;border-radius:5px;color:white;padding:13px;margin:7px 0 15px;font:inherit}
 textarea{min-height:75px;resize:vertical}label{display:block;color:#c9cacf;font-size:13px}
