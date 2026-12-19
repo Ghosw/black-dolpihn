@@ -87,8 +87,20 @@ button:hover,.btn:hover{background:var(--red2)}.btn.secondary{background:#292d32
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px}.stat{background:#0e1012;border:1px solid #30343a;padding:14px;border-radius:6px}.stat strong{display:block;font-size:25px;color:#fff}
 hr{border:0;border-top:1px solid var(--line);margin:20px 0}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.right{margin-left:auto}
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:11px;border-bottom:1px solid var(--line)}th{color:#aeb1b7}
+
+.horror-decal{position:fixed;z-index:0;width:clamp(62px,8vw,112px);height:auto;opacity:.78;pointer-events:none;filter:drop-shadow(0 5px 12px #000b)}
+.decal-one{top:18%;left:1.5%;transform:rotate(-9deg)}
+.decal-two{top:34%;right:1.5%;transform:rotate(8deg);width:clamp(58px,7vw,96px)}
+.decal-three{bottom:5%;left:8%;transform:rotate(6deg);width:clamp(60px,7.5vw,100px)}
+.decal-four{bottom:8%;right:7%;transform:rotate(-7deg);width:clamp(64px,8vw,108px)}
+header,main{position:relative;z-index:1}
+@media(max-width:600px){.horror-decal{width:58px;opacity:.55}.decal-one{top:22%;left:0}.decal-two{top:48%;right:0}.decal-three{bottom:2%;left:2%}.decal-four{bottom:3%;right:2%}}
 @media(max-width:600px){header{align-items:flex-start;flex-direction:column}nav a{margin:0 12px 0 0}main{margin:27px auto}.panel{padding:18px}}
 </style></head><body>
+<img class="horror-decal decal-one" src="/static/decal.png" alt="" aria-hidden="true">
+<img class="horror-decal decal-two" src="/static/decal.png" alt="" aria-hidden="true">
+<img class="horror-decal decal-three" src="/static/decal.png" alt="" aria-hidden="true">
+<img class="horror-decal decal-four" src="/static/decal.png" alt="" aria-hidden="true">
 <header><div><div class="brand">ЧЁРНЫЙ <span>ДЕЛЬФИН</span></div><div class="sub">BLACK DOLPHIN · PRIVATE ACCESS</div></div>
 <nav>{% if session.get('admin') %}<a href="{{url_for('dashboard')}}">ПАНЕЛЬ</a><a href="{{url_for('logout')}}">ВЫЙТИ</a>{% elif session.get('participant') %}<a href="{{url_for('home')}}">ОПРОСЫ</a><a href="{{url_for('logout')}}">ВЫЙТИ</a>{% endif %}</nav></header>
 <main>{% with messages=get_flashed_messages() %}{% for m in messages %}<div class="flash">{{m}}</div>{% endfor %}{% endwith %}
