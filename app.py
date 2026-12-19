@@ -1,45 +1,50 @@
-import os, sqlite3
+import os
+import psycopg
+from psycopg.rows import dict_row
 from functools import wraps
 from flask import Flask, request, redirect, url_for, session, flash, render_template_string, abort
 from werkzeug.security import check_password_hash, generate_password_hash
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.environ.get("DATABASE_PATH", os.path.join(APP_DIR, "black_dolphin.db"))
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "change-this-secret-before-deploying")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 PARTICIPANT_PASSWORD = os.environ.get("PARTICIPANT_PASSWORD", "")
 
 def db():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL is not configured.")
+    return psycopg.connect(DATABASE_URL, row_factory=dict_row)
 
 def init_db():
-    with db() as c:
-        c.executescript("""
-        CREATE TABLE IF NOT EXISTS polls (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
+    statements = [
+        """CREATE TABLE IF NOT EXISTS polls (
+          id BIGSERIAL PRIMARY KEY,
           title TEXT NOT NULL,
           description TEXT DEFAULT '',
           status TEXT NOT NULL DEFAULT 'draft',
-          created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        );
-        CREATE TABLE IF NOT EXISTS options (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          poll_id INTEGER NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )""",
+        """CREATE TABLE IF NOT EXISTS options (
+          id BIGSERIAL PRIMARY KEY,
+          poll_id BIGINT NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
           label TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS votes (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          poll_id INTEGER NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
-          option_id INTEGER NOT NULL REFERENCES options(id) ON DELETE CASCADE,
+        )""",
+        """CREATE TABLE IF NOT EXISTS votes (
+          id BIGSERIAL PRIMARY KEY,
+          poll_id BIGINT NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
+          option_id BIGINT NOT NULL REFERENCES options(id) ON DELETE CASCADE,
           voter_name TEXT NOT NULL,
-          created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           UNIQUE(poll_id, voter_name)
-        );
-        """)
+        )"""
+    ]
+    with db() as c:
+        for statement in statements:
+            c.execute(statement)
 
 init_db()
 
@@ -145,8 +150,9 @@ def new_poll():
         if not title or len(opts)<2: flash("Укажи название и минимум два варианта.")
         else:
             with db() as c:
-                cur=c.execute("INSERT INTO polls(title,description,status) VALUES(?,?, 'draft')",(title,desc))
-                c.executemany("INSERT INTO options(poll_id,label) VALUES(?,?)",[(cur.lastrowid,x) for x in opts])
+                cur=c.execute("INSERT INTO polls(title,description,status) VALUES(%s,%s, 'draft') RETURNING id",(title,desc))
+                poll_id = cur.fetchone()["id"]
+                c.executemany("INSERT INTO options(poll_id,label) VALUES(%s,%s)",[(poll_id,x) for x in opts])
             flash("Опрос создан. Его можно опубликовать в управлении.")
             return redirect(url_for("dashboard"))
     return page("""<div class="eyebrow">НОВАЯ ЗАПИСЬ</div><h1>СОЗДАТЬ ОПРОС</h1><section class="panel"><form method="post">
@@ -159,30 +165,30 @@ def new_poll():
 @admin_required
 def manage_poll(pid):
     with db() as c:
-        p=c.execute("SELECT * FROM polls WHERE id=?",(pid,)).fetchone()
+        p=c.execute("SELECT * FROM polls WHERE id=%s",(pid,)).fetchone()
         if not p: abort(404)
         if request.method=="POST":
             action=request.form.get("action")
             if action in ("publish","close","archive","reopen"):
                 status={"publish":"open","close":"closed","archive":"archived","reopen":"open"}[action]
-                c.execute("UPDATE polls SET status=? WHERE id=?",(status,pid))
+                c.execute("UPDATE polls SET status=%s WHERE id=%s",(status,pid))
                 flash("Статус опроса обновлён.")
                 return redirect(url_for("manage_poll",pid=pid))
             if action=="delete":
-                c.execute("DELETE FROM polls WHERE id=?",(pid,))
+                c.execute("DELETE FROM polls WHERE id=%s",(pid,))
                 flash("Опрос удалён.")
                 return redirect(url_for("dashboard"))
-        opts=c.execute("SELECT * FROM options WHERE poll_id=?",(pid,)).fetchall()
-        total=c.execute("SELECT COUNT(*) n FROM votes WHERE poll_id=?",(pid,)).fetchone()["n"]
-        details=c.execute("""SELECT v.voter_name,v.created_at,o.label FROM votes v JOIN options o ON o.id=v.option_id WHERE v.poll_id=? ORDER BY v.created_at DESC""",(pid,)).fetchall()
-        counts={o["id"]:c.execute("SELECT COUNT(*) n FROM votes WHERE poll_id=? AND option_id=?",(pid,o["id"])).fetchone()["n"] for o in opts}
+        opts=c.execute("SELECT * FROM options WHERE poll_id=%s",(pid,)).fetchall()
+        total=c.execute("SELECT COUNT(*) n FROM votes WHERE poll_id=%s",(pid,)).fetchone()["n"]
+        details=c.execute("""SELECT v.voter_name,v.created_at,o.label FROM votes v JOIN options o ON o.id=v.option_id WHERE v.poll_id=%s ORDER BY v.created_at DESC""",(pid,)).fetchall()
+        counts={o["id"]:c.execute("SELECT COUNT(*) n FROM votes WHERE poll_id=%s AND option_id=%s",(pid,o["id"])).fetchone()["n"] for o in opts}
     option_html="".join(f"""<div class="stat"><strong>{counts[o['id']]} · {round(counts[o['id']]*100/total) if total else 0}%</strong>{o['label']}</div>""" for o in opts)
     detail_html="".join(f"<tr><td>{v['voter_name']}</td><td>{v['label']}</td><td>{v['created_at']}</td></tr>" for v in details) or "<tr><td colspan='3'>Пока никто не проголосовал.</td></tr>"
     return page(f"""<div class="eyebrow">ЗАКРЫТАЯ СТАТИСТИКА</div><h1>{p['title']}</h1><p class="muted">{p['description'] or ''}</p>
     <section class="panel"><div class="row"><span class="pill">{p['status']}</span><strong class="right">Всего голосов: {total}</strong></div><hr><div class="grid">{option_html}</div></section>
     <section class="panel"><h2>КТО И КАК ПРОГОЛОСОВАЛ</h2><table><tr><th>УЧАСТНИК</th><th>ВЫБОР</th><th>ВРЕМЯ</th></tr>{detail_html}</table></section>
     <section class="panel"><h2>УПРАВЛЕНИЕ</h2><form method="post" class="row">
-    <button name="action" value="publish">ОПУБЛИКОВАТЬ</button><button name="action" value="close">ЗАКРЫТЬ</button><button name="action" value="reopen">ОТКРЫТЬ СНОВА</button><button name="action" value="archive" class="secondary">В АРХИВ</button><button name="action" value="delete" class="secondary" onclick="return confirm('Удалить опрос и все голоса?')">УДАЛИТЬ</button></form></section>
+    <button name="action" value="publish">ОПУБЛИКОВАТЬ</button><button name="action" value="close">ЗАКРЫТЬ</button><button name="action" value="reopen">ОТКРЫТЬ СНОВА</button><button name="action" value="archive" class="secondary">В АРХИВ</button><button name="action" value="delete" class="secondary" onclick="return confirm('Удалить опрос и все голоса%s')">УДАЛИТЬ</button></form></section>
     <a class="btn secondary" href="/admin">НАЗАД</a>""", "Управление опросом")
 
 @app.route("/polls")
@@ -203,9 +209,9 @@ def home():
 @participant_required
 def vote(pid):
     with db() as c:
-        p=c.execute("SELECT * FROM polls WHERE id=? AND status='open'",(pid,)).fetchone()
+        p=c.execute("SELECT * FROM polls WHERE id=%s AND status='open'",(pid,)).fetchone()
         if not p: abort(404)
-        opts=c.execute("SELECT * FROM options WHERE poll_id=?",(pid,)).fetchall()
+        opts=c.execute("SELECT * FROM options WHERE poll_id=%s",(pid,)).fetchall()
         if request.method=="POST":
             name=" ".join(request.form.get("voter_name","").strip().split())[:80]
             try: oid=int(request.form.get("option_id",""))
@@ -214,10 +220,10 @@ def vote(pid):
             if not name or not valid: flash("Укажи имя персонажа и выбери вариант.")
             else:
                 try:
-                    c.execute("INSERT INTO votes(poll_id,option_id,voter_name) VALUES(?,?,?)",(pid,oid,name))
+                    c.execute("INSERT INTO votes(poll_id,option_id,voter_name) VALUES(%s,%s,%s)",(pid,oid,name))
                     flash("Голос принят. Изменить его нельзя.")
                     return redirect(url_for("home"))
-                except sqlite3.IntegrityError:
+                except psycopg.IntegrityError:
                     flash("С этим именем персонажа голос уже отправлен.")
         opt_html="".join(f"""<label class="option"><input type="radio" name="option_id" value="{o['id']}" required>{o['label']}</label>""" for o in opts)
     return page(f"""<div class="eyebrow">ВАШ ГОЛОС ИМЕЕТ ЗНАЧЕНИЕ</div><h1>{p['title']}</h1><p class="muted">{p['description'] or ''}</p>
